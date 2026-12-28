@@ -20,6 +20,8 @@ cargo run -- list
 cargo run -- list --pending           # 未完了のみ
 cargo run -- list --done              # 完了済みのみ
 cargo run -- list --priority high     # 優先度で絞り込み
+cargo run -- list --sort priority     # 優先度の高い順(HIGH -> MED -> LOW)
+cargo run -- list --sort id           # IDの小さい順（デフォルト）
 
 # キーワード検索（大文字・小文字を区別しない）
 cargo run -- search "rust"
