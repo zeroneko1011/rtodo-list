@@ -49,6 +49,18 @@ pub enum Commands {
         /// 削除するタスクの ID
         id: u32,
     },
+    /// 指定したIDのタスクを編集する
+    /// 指定した ID のタスクを編集する
+    Edit {
+        /// 編集するタスクの ID
+        id: u32,
+        /// 新しいタイトル
+        #[arg(short, long)]
+        title: Option<String>,
+        /// 新しい優先度（low / medium / high）
+        #[arg(short, long, value_enum)]
+        priority: Option<Priority>,
+    },
 }
 
 #[cfg(test)]

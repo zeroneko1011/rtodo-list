@@ -86,6 +86,27 @@ impl TaskList {
         false
     }
 
+    //指定したIDのタスクのタイトルや優先度を変更する。
+    pub fn edit(
+        &mut self,
+        id: u32,
+        new_title: Option<String>,
+        new_priority: Option<Priority>,
+    ) -> bool {
+        for task in &mut self.tasks {
+            if task.id == id {
+                if let Some(title) = new_title {
+                    task.title = title;
+                }
+                if let Some(priority) = new_priority {
+                    task.priority = priority;
+                }
+                return true;
+            }
+        }
+        false
+    }
+
     pub fn delete(&mut self, id: u32) -> bool {
         if let Some(index) = self.tasks.iter().position(|t| t.id == id) {
             self.tasks.remove(index);
@@ -245,5 +266,23 @@ mod tests {
 
         assert_eq!(id1, 1);
         assert_eq!(id3, 3);
+    }
+
+    #[test]
+    fn test_edit_task() {
+        let mut list = TaskList::new();
+        let id = list.add(String::from("元のタイトル"), Priority::Low);
+
+        //タイトルだけ変更
+        assert!(list.edit(id, Some(String::from("新しいタイトル")), None));
+        assert_eq!(list.list()[0].title, "新しいタイトル");
+        assert_eq!(list.list()[0].priority, Priority::Low);
+
+        //優先度だけ変更
+        assert!(list.edit(id, None, Some(Priority::High)));
+        assert_eq!(list.list()[0].priority, Priority::High);
+
+        //存在しないIDはfalse
+        assert!(!list.edit(999, Some(String::from("なし")), None));
     }
 }

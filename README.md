@@ -29,6 +29,11 @@ cargo run -- done 1
 
 # タスクを削除する
 cargo run -- delete 1
+
+# タスクを編集する
+cargo run -- edit 1 --title "新しいタイトル"
+cargo run -- edit 1 --priority high
+cargo run -- edit 1 --title "両方まとめて変更" --priority low
 ```
 
 ### 完成した実行ファイル（`.exe`）を直接使う場合

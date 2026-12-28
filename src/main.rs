@@ -58,6 +58,20 @@ fn run_command(task_list: &mut TaskList, command: Commands) -> String {
                 format!("ID {id} のタスクが見つかりません")
             }
         }
+        Commands::Edit {
+            id,
+            title,
+            priority,
+        } => {
+            if title.is_none() && priority.is_none() {
+                return String::from("--title または --priority のどちらかを指定してください");
+            }
+            if task_list.edit(id, title, priority) {
+                format!("タスク {id} を更新しました")
+            } else {
+                format!("ID {id} のタスクが見つかりません")
+            }
+        }
     }
 }
 
