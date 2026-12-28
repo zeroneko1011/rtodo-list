@@ -22,6 +22,13 @@ impl fmt::Display for Priority {
     }
 }
 
+/// タスク一覧の並び順
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum SortBy {
+    Id,
+    Priority,
+}
+
 /// 1件のタスク
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Task {
@@ -152,6 +159,19 @@ impl TaskList {
     }
 }
 
+/// タスク一覧を指定した基準で並び替える
+pub fn sort_tasks(tasks: &mut [&Task], sort_by: SortBy) {
+    match sort_by {
+        SortBy::Id => {
+            tasks.sort_by_key(|task| task.id);
+        }
+        SortBy::Priority => {
+            // 優先度が高い順（High -> Medium -> Low）、同じ優先度なら ID の小さい順
+            tasks.sort_by(|a, b| b.priority.cmp(&a.priority).then_with(|| a.id.cmp(&b.id)));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -266,6 +286,21 @@ mod tests {
 
         assert_eq!(id1, 1);
         assert_eq!(id3, 3);
+    }
+
+    #[test]
+    fn test_sort_tasks() {
+        let mut list = TaskList::new();
+        list.add(String::from("低いタスク"), Priority::Low);
+        list.add(String::from("高いタスク"), Priority::High);
+        list.add(String::from("普通タスク"), Priority::Medium);
+
+        let mut tasks = list.filter(false, false, None);
+        sort_tasks(&mut tasks, SortBy::Priority);
+
+        assert_eq!(tasks[0].priority, Priority::High);
+        assert_eq!(tasks[1].priority, Priority::Medium);
+        assert_eq!(tasks[2].priority, Priority::Low);
     }
 
     #[test]

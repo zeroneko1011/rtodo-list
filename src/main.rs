@@ -6,7 +6,7 @@ mod storage;
 
 use clap::Parser;
 use cli::{Cli, Commands};
-use model::{Task, TaskList};
+use model::{Task, TaskList, sort_tasks};
 use std::path::Path;
 use storage::{AppResult, load_tasks, save_tasks};
 
@@ -36,8 +36,10 @@ fn run_command(task_list: &mut TaskList, command: Commands) -> String {
             pending,
             done,
             priority,
+            sort,
         } => {
-            let tasks = task_list.filter(pending, done, priority);
+            let mut tasks = task_list.filter(pending, done, priority);
+            sort_tasks(&mut tasks, sort);
             format_tasks(&tasks, "タスクはありません")
         }
         Commands::Search { keyword } => {
@@ -104,7 +106,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Priority;
+    use crate::model::{Priority, SortBy};
 
     #[test]
     fn test_run_command_flow() {
@@ -116,6 +118,7 @@ mod tests {
                 pending: false,
                 done: false,
                 priority: None,
+                sort: SortBy::Id,
             },
         );
         assert!(empty_msg.contains("ありません"));
@@ -135,6 +138,7 @@ mod tests {
                 pending: true,
                 done: false,
                 priority: Some(Priority::High),
+                sort: SortBy::Id,
             },
         );
         assert!(list_msg.contains("CLIを作る"));

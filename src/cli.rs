@@ -1,6 +1,6 @@
 // cli モジュール: コマンドライン引数の定義を担当（clap）
 
-use crate::model::Priority;
+use crate::model::{Priority, SortBy};
 use clap::{Parser, Subcommand};
 
 /// シンプルな CLI タスク管理ツール
@@ -33,6 +33,9 @@ pub enum Commands {
         /// 指定した優先度で絞り込む（low / medium / high）
         #[arg(short, long, value_enum)]
         priority: Option<Priority>,
+        /// 並び順を指定する（id / priority）
+        #[arg(short, long, value_enum, default_value_t = SortBy::Id)]
+        sort: SortBy,
     },
     /// キーワードでタスクを検索する
     Search {
@@ -85,6 +88,7 @@ mod tests {
                 pending: true,
                 done: false,
                 priority: Some(Priority::High),
+                sort: SortBy::Id,
             }
         );
 
