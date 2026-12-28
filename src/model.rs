@@ -1,5 +1,6 @@
 // model モジュール: タスクのデータ構造（Priority / Task / TaskList）と操作ロジックを担当
 
+use chrono::NaiveDate;
 use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -36,16 +37,25 @@ pub struct Task {
     pub title: String,
     pub done: bool,
     pub priority: Priority,
+    #[serde(default)]
+    pub due: Option<NaiveDate>,
 }
 
 impl fmt::Display for Task {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mark = if self.done { "x" } else { " " };
-        write!(
-            f,
-            "[{mark}] #{}: {} [{}]",
-            self.id, self.title, self.priority
-        )
+        match self.due {
+            Some(due) => write!(
+                f,
+                "[{mark}] #{}: {} [{}] (期限: {due})",
+                self.id, self.title, self.priority
+            ),
+            None => write!(
+                f,
+                "[{mark}] #{}: {} [{}]",
+                self.id, self.title, self.priority
+            ),
+        }
     }
 }
 
@@ -64,7 +74,17 @@ impl TaskList {
         }
     }
 
+    #[cfg(test)]
     pub fn add(&mut self, title: String, priority: Priority) -> u32 {
+        self.add_with_due(title, priority, None)
+    }
+
+    pub fn add_with_due(
+        &mut self,
+        title: String,
+        priority: Priority,
+        due: Option<NaiveDate>,
+    ) -> u32 {
         let id = self.next_id;
         self.next_id += 1;
 
@@ -73,6 +93,7 @@ impl TaskList {
             title,
             done: false,
             priority,
+            due,
         });
 
         id
@@ -223,18 +244,21 @@ mod tests {
             title: String::from("Displayを実装する"),
             done: false,
             priority: Priority::High,
+            due: NaiveDate::from_ymd_opt(2026, 12, 31),
         };
         let text = task.to_string();
         assert!(text.contains("[ ]"));
         assert!(text.contains("1"));
         assert!(text.contains("Displayを実装する"));
         assert!(text.contains("HIGH"));
+        assert!(text.contains("2026-12-31"));
 
         let done_task = Task {
             id: 2,
             title: String::from("完了済み"),
             done: true,
             priority: Priority::Low,
+            due: None,
         };
         let done_text = done_task.to_string();
         assert!(done_text.contains("[x]"));

@@ -14,6 +14,7 @@ cargo run -- --help
 # タスクを追加（優先度: low / medium / high、省略時は medium）
 cargo run -- add "買い物に行く"
 cargo run -- add "Rustを復習する" --priority high
+cargo run -- add "年越しそばを買う" --priority high --due 2026-12-31
 
 # タスク一覧を表示
 cargo run -- list

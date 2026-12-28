@@ -28,8 +28,12 @@ fn format_tasks(tasks: &[&Task], empty_message: &str) -> String {
 /// パース済みのコマンドを実行し、表示用メッセージを返す
 fn run_command(task_list: &mut TaskList, command: Commands) -> String {
     match command {
-        Commands::Add { title, priority } => {
-            let id = task_list.add(title, priority);
+        Commands::Add {
+            title,
+            priority,
+            due,
+        } => {
+            let id = task_list.add_with_due(title, priority, due);
             format!("タスクを追加しました(ID: {id})")
         }
         Commands::List {
@@ -128,6 +132,7 @@ mod tests {
             Commands::Add {
                 title: String::from("CLIを作る"),
                 priority: Priority::High,
+                due: None,
             },
         );
         assert!(add_msg.contains("1"));

@@ -1,6 +1,7 @@
 // cli モジュール: コマンドライン引数の定義を担当（clap）
 
 use crate::model::{Priority, SortBy};
+use chrono::NaiveDate;
 use clap::{Parser, Subcommand};
 
 /// シンプルな CLI タスク管理ツール
@@ -21,6 +22,8 @@ pub enum Commands {
         /// 優先度（low / medium / high）
         #[arg(short, long, value_enum, default_value_t = Priority::Medium)]
         priority: Priority,
+        #[arg(short, long)]
+        due: Option<NaiveDate>,
     },
     /// タスク一覧を表示する（フィルタ指定可）
     List {
@@ -78,6 +81,7 @@ mod tests {
             Commands::Add {
                 title: String::from("Rustを学ぶ"),
                 priority: Priority::High,
+                due: None,
             }
         );
 
