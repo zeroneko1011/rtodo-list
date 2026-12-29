@@ -1,6 +1,7 @@
 // エントリーポイント: 各モジュール（cli / model / storage）をつなぎ合わせる
 
 mod cli;
+mod interactive;
 mod model;
 mod storage;
 
@@ -8,7 +9,7 @@ use clap::Parser;
 use cli::{Cli, Commands};
 use model::{Task, TaskList, sort_tasks};
 use std::path::Path;
-use storage::{AppResult, load_tasks, save_tasks};
+use storage::{AppResult, default_data_path, load_tasks, save_tasks};
 
 const DATA_FILE: &str = "tasks.json";
 
@@ -105,10 +106,19 @@ fn run_app(cli: Cli, path: &Path) -> AppResult<String> {
 }
 
 fn main() {
-    let cli = Cli::parse();
-    let path = Path::new(DATA_FILE);
+    let path = default_data_path();
 
-    match run_app(cli, path) {
+    //引数なし（ダブル8クリックや('cargo run'単体)なら対話メニューを起動
+    if std::env::args_os().len() <= 1 {
+        if let Err(e) = interactive::run_interactive(&path) {
+            eprintln!("エラーが発生しました: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
+
+    let cli = Cli::parse();
+    match run_app(cli, &path) {
         Ok(output) => println!("{output}"),
         Err(e) => {
             eprintln!("エラーが発生しました: {e}");
