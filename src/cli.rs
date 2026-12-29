@@ -22,6 +22,7 @@ pub enum Commands {
         /// 優先度（low / medium / high）
         #[arg(short, long, value_enum, default_value_t = Priority::Medium)]
         priority: Priority,
+        /// 期限日（例: 2026-12-31）
         #[arg(short, long)]
         due: Option<NaiveDate>,
     },
@@ -55,7 +56,6 @@ pub enum Commands {
         /// 削除するタスクの ID
         id: u32,
     },
-    /// 指定したIDのタスクを編集する
     /// 指定した ID のタスクを編集する
     Edit {
         /// 編集するタスクの ID
@@ -106,5 +106,38 @@ mod tests {
 
         let cli_done = Cli::try_parse_from(["rtodo", "done", "3"]).unwrap();
         assert_eq!(cli_done.command, Commands::Done { id: 3 });
+
+        let cli_due =
+            Cli::try_parse_from(["rtodo", "add", "期限付き", "-d", "2026-12-31"]).unwrap();
+        assert_eq!(
+            cli_due.command,
+            Commands::Add {
+                title: String::from("期限付き"),
+                priority: Priority::Medium,
+                due: NaiveDate::from_ymd_opt(2026, 12, 31),
+            }
+        );
+
+        let cli_sort = Cli::try_parse_from(["rtodo", "list", "-s", "priority"]).unwrap();
+        assert_eq!(
+            cli_sort.command,
+            Commands::List {
+                pending: false,
+                done: false,
+                priority: None,
+                sort: SortBy::Priority,
+            }
+        );
+
+        let cli_edit =
+            Cli::try_parse_from(["rtodo", "edit", "2", "-t", "変更後", "-p", "low"]).unwrap();
+        assert_eq!(
+            cli_edit.command,
+            Commands::Edit {
+                id: 2,
+                title: Some(String::from("変更後")),
+                priority: Some(Priority::Low),
+            }
+        );
     }
 }

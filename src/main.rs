@@ -25,16 +25,19 @@ fn format_tasks(tasks: &[&Task], empty_message: &str) -> String {
     }
 }
 
-/// パース済みのコマンドを実行し、表示用メッセージを返す
-fn run_command(task_list: &mut TaskList, command: Commands) -> String {
+/// パース済みのコマンドを実行し、(表示用メッセージ, データが変更されたか) を返す
+fn run_command(task_list: &mut TaskList, command: Commands) -> (String, bool) {
     match command {
         Commands::Add {
             title,
             priority,
             due,
         } => {
+            if title.trim().is_empty() {
+                return (String::from("タイトルが空のため追加できません"), false);
+            }
             let id = task_list.add_with_due(title, priority, due);
-            format!("タスクを追加しました(ID: {id})")
+            (format!("タスクを追加しました(ID: {id})"), true)
         }
         Commands::List {
             pending,
@@ -44,24 +47,24 @@ fn run_command(task_list: &mut TaskList, command: Commands) -> String {
         } => {
             let mut tasks = task_list.filter(pending, done, priority);
             sort_tasks(&mut tasks, sort);
-            format_tasks(&tasks, "タスクはありません")
+            (format_tasks(&tasks, "タスクはありません"), false)
         }
         Commands::Search { keyword } => {
             let tasks = task_list.search(&keyword);
-            format_tasks(&tasks, "該当するタスクはありません")
+            (format_tasks(&tasks, "該当するタスクはありません"), false)
         }
         Commands::Done { id } => {
             if task_list.complete(id) {
-                format!("タスク {id} を完了にしました")
+                (format!("タスク {id} を完了にしました"), true)
             } else {
-                format!("ID {id} のタスクが見つかりません")
+                (format!("ID {id} のタスクが見つかりません"), false)
             }
         }
         Commands::Delete { id } => {
             if task_list.delete(id) {
-                format!("タスク {id} を削除しました")
+                (format!("タスク {id} を削除しました"), true)
             } else {
-                format!("ID {id} のタスクが見つかりません")
+                (format!("ID {id} のタスクが見つかりません"), false)
             }
         }
         Commands::Edit {
@@ -70,24 +73,31 @@ fn run_command(task_list: &mut TaskList, command: Commands) -> String {
             priority,
         } => {
             if title.is_none() && priority.is_none() {
-                return String::from("--title または --priority のどちらかを指定してください");
+                return (
+                    String::from("--title または --priority のどちらかを指定してください"),
+                    false,
+                );
+            }
+            if let Some(t) = &title
+                && t.trim().is_empty()
+            {
+                return (String::from("タイトルが空のため更新できません"), false);
             }
             if task_list.edit(id, title, priority) {
-                format!("タスク {id} を更新しました")
+                (format!("タスク {id} を更新しました"), true)
             } else {
-                format!("ID {id} のタスクが見つかりません")
+                (format!("ID {id} のタスクが見つかりません"), false)
             }
         }
     }
 }
 
-/// 読み込み → コマンド実行 → 必要なら保存
+/// 読み込み→コマンド実行→変更があった時だけ保存
 fn run_app(cli: Cli, path: &Path) -> AppResult<String> {
     let mut task_list = load_tasks(path)?;
-    let should_save = !matches!(cli.command, Commands::List { .. } | Commands::Search { .. });
-    let output = run_command(&mut task_list, cli.command);
+    let (output, changed) = run_command(&mut task_list, cli.command);
 
-    if should_save {
+    if changed {
         save_tasks(path, &task_list)?;
     }
 
@@ -116,7 +126,7 @@ mod tests {
     fn test_run_command_flow() {
         let mut list = TaskList::new();
 
-        let empty_msg = run_command(
+        let (empty_msg, changed) = run_command(
             &mut list,
             Commands::List {
                 pending: false,
@@ -126,8 +136,21 @@ mod tests {
             },
         );
         assert!(empty_msg.contains("ありません"));
+        assert!(!changed);
 
-        let add_msg = run_command(
+        // 空タイトルは追加されない
+        let (blank_msg, changed) = run_command(
+            &mut list,
+            Commands::Add {
+                title: String::from("   "),
+                priority: Priority::Medium,
+                due: None,
+            },
+        );
+        assert!(blank_msg.contains("空"));
+        assert!(!changed);
+
+        let (add_msg, changed) = run_command(
             &mut list,
             Commands::Add {
                 title: String::from("CLIを作る"),
@@ -136,8 +159,9 @@ mod tests {
             },
         );
         assert!(add_msg.contains("1"));
+        assert!(changed);
 
-        let list_msg = run_command(
+        let (list_msg, changed) = run_command(
             &mut list,
             Commands::List {
                 pending: true,
@@ -148,22 +172,52 @@ mod tests {
         );
         assert!(list_msg.contains("CLIを作る"));
         assert!(list_msg.contains("HIGH"));
+        assert!(!changed);
 
-        let search_msg = run_command(
+        let (search_msg, changed) = run_command(
             &mut list,
             Commands::Search {
                 keyword: String::from("cli"),
             },
         );
         assert!(search_msg.contains("CLIを作る"));
+        assert!(!changed);
 
-        let done_ok = run_command(&mut list, Commands::Done { id: 1 });
+        let (done_ok, changed) = run_command(&mut list, Commands::Done { id: 1 });
         assert!(done_ok.contains("完了"));
-        let done_ng = run_command(&mut list, Commands::Done { id: 99 });
-        assert!(done_ng.contains("見つかりません"));
+        assert!(changed);
 
-        let del_ok = run_command(&mut list, Commands::Delete { id: 1 });
+        let (done_ng, changed) = run_command(&mut list, Commands::Done { id: 99 });
+        assert!(done_ng.contains("見つかりません"));
+        assert!(!changed);
+
+        let (del_ok, changed) = run_command(&mut list, Commands::Delete { id: 1 });
         assert!(del_ok.contains("削除"));
+        assert!(changed);
         assert!(list.list().is_empty());
+    }
+
+    #[test]
+    fn test_run_app_saves_only_when_changed() {
+        let path = std::env::temp_dir().join("rtodo_test_run_app.json");
+        let _ = std::fs::remove_file(&path);
+
+        // 存在しない ID の done ではファイルが作られない
+        let cli_ng = Cli::try_parse_from(["rtodo", "done", "99"]).unwrap();
+        let msg = run_app(cli_ng, &path).unwrap();
+        assert!(msg.contains("見つかりません"));
+        assert!(!path.exists());
+
+        // add するとファイルが作られて保存される
+        let cli_add = Cli::try_parse_from(["rtodo", "add", "通しテスト"]).unwrap();
+        run_app(cli_add, &path).unwrap();
+        assert!(path.exists());
+
+        // 次の list で保存した内容が読み込める
+        let cli_list = Cli::try_parse_from(["rtodo", "list"]).unwrap();
+        let list_msg = run_app(cli_list, &path).unwrap();
+        assert!(list_msg.contains("通しテスト"));
+
+        let _ = std::fs::remove_file(&path);
     }
 }

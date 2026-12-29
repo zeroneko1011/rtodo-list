@@ -4,10 +4,18 @@ use crate::model::TaskList;
 use std::error::Error;
 use std::fs;
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// アプリ共通の Result 型エイリアス
 pub type AppResult<T> = Result<T, Box<dyn Error>>;
+
+/// 実行ファイル (rtodo.exe)と同じフォルダのtasks.jsonのパスを返す
+pub fn default_data_path() -> PathBuf {
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|dir| dir.join("tasks.json")))
+        .unwrap_or_else(|| PathBuf::from("tasks.json"))
+}
 
 /// JSON ファイルから TaskList を読み込む
 /// ファイルが存在しない場合は空の TaskList を返す
@@ -25,7 +33,9 @@ pub fn load_tasks(path: &Path) -> AppResult<TaskList> {
 /// TaskList を整形 JSON としてファイルに保存する
 pub fn save_tasks(path: &Path, task_list: &TaskList) -> AppResult<()> {
     let json = serde_json::to_string_pretty(task_list)?;
-    fs::write(path, json)?;
+    let tmp_path = path.with_extension("json.tmp");
+    fs::write(&tmp_path, json)?;
+    fs::rename(&tmp_path, path)?;
     Ok(())
 }
 
@@ -67,6 +77,24 @@ mod tests {
 
         let result = load_tasks(&path);
         assert!(result.is_err(), "壊れた JSON は Err を返すべき");
+
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn test_load_old_json_without_due() {
+        let path = std::env::temp_dir().join("rtodo_test_old_format.json");
+        let old_json = r#"{
+        "tasks": [
+            { "id": 1, "title": "古いタスク", "done": false, "priority": "High" }
+        ],
+        "next_id": 2
+    }"#;
+        fs::write(&path, old_json).unwrap();
+
+        let loaded = load_tasks(&path).expect("due がない古いJSONも読み込めるべき");
+        assert_eq!(loaded.list().len(), 1);
+        assert_eq!(loaded.list()[0].due, None);
 
         let _ = fs::remove_file(&path);
     }
