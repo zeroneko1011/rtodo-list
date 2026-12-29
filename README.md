@@ -77,7 +77,9 @@ cargo build --release
 * **トレイト（`Display` 等）**：型に共通の振る舞い（「文字列として表示できる」など）を追加する仕組み。
 * **イテレータ（`.iter().filter(...).collect()`）**：リストを順番に処理して絞り込みや変換ができる。
 
-git 
+## Git のよく使うコマンド
+
+```powershell
 # 0. 変更されたファイルを確認（任意）
 git status
 
@@ -89,3 +91,6 @@ git commit -m "任意のコメント"
 
 # 3. GitHub へ送信（プッシュ）する
 git push -u origin master
+```
+
+```
